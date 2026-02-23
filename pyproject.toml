@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fastapi-adminka"
-version = "0.2.0"
+version = "0.1.0"
 description = "Django-style admin panel for FastAPI with SQLAlchemy 2.0"
 readme = "README.md"
 license = "MIT"
