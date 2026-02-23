@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - {{ site_title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold mb-0"><i class="bi bi-house-door me-2"></i>Dashboard</h2>
+</div>
+
+{% if widgets %}
+<div class="row g-4">
+    {% for item in widgets %}
+    {% set w = item.widget %}
+    {% set val = item.value %}
+
+    {% if w.template == "widget_count.html" %}
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body d-flex align-items-center">
+                <div class="rounded-circle bg-{{ w.color }}-subtle p-3 me-3">
+                    <i class="bi {{ w.icon }} fs-3 text-{{ w.color }}"></i>
+                </div>
+                <div>
+                    <div class="text-muted small">{{ w.title }}</div>
+                    <div class="fs-3 fw-bold">{{ val }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% elif w.template == "widget_chart.html" %}
+    <div class="col-sm-12 col-xl-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-transparent border-0 fw-semibold">
+                <i class="bi {{ w.icon }} me-1"></i> {{ w.title }}
+            </div>
+            <div class="card-body">
+                <canvas id="chart_{{ loop.index }}" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+
+    {% else %}
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <i class="bi {{ w.icon }} fs-1 text-{{ w.color }}"></i>
+                <h5 class="mt-2">{{ w.title }}</h5>
+                <p class="fs-4 fw-bold mb-0">{{ val }}</p>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    {% endfor %}
+</div>
+{% else %}
+<div class="text-center text-muted py-5">
+    <i class="bi bi-speedometer2" style="font-size: 4rem;"></i>
+    <h4 class="mt-3">Admin panelga xush kelibsiz!</h4>
+    <p>Chap menyudan modellarni boshqaring.</p>
+</div>
+{% endif %}
+
+<!-- Model ro'yxatlari -->
+{% set dash_nav_items = nav_items if nav_items is defined else get_nav_items(user) %}
+{% if dash_nav_items %}
+<div class="row g-4 mt-2">
+    {% for item in dash_nav_items %}
+    <div class="col-sm-6 col-lg-4">
+        <a href="{{ item.url }}" class="text-decoration-none">
+            <div class="card border-0 shadow-sm hover-shadow">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle bg-primary-subtle p-3 me-3">
+                        <i class="bi {{ item.icon }} fs-4 text-primary"></i>
+                    </div>
+                    <div>
+                        <h6 class="mb-0 text-dark">{{ item.label }}</h6>
+                        <small class="text-muted">Boshqarish</small>
+                    </div>
+                    <i class="bi bi-chevron-right ms-auto text-muted"></i>
+                </div>
+            </div>
+        </a>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if widgets %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+{% for item in widgets %}
+{% if item.widget.template == "widget_chart.html" %}
+(function(){
+    const data = {{ item.value | tojson }};
+    const ctx = document.getElementById('chart_{{ loop.index }}');
+    if (ctx) {
+        new Chart(ctx, {
+            type: data.type || 'bar',
+            data: {
+                labels: data.labels || [],
+                datasets: [{
+                    label: '{{ item.widget.title }}',
+                    data: data.data || [],
+                    backgroundColor: ['#667eea','#764ba2','#f093fb','#4facfe','#00f2fe','#43e97b','#fa709a','#fee140'],
+                    borderWidth: 0,
+                    borderRadius: 6,
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+    }
+})();
+{% endif %}
+{% endfor %}
+</script>
+{% endif %}
+{% endblock %}

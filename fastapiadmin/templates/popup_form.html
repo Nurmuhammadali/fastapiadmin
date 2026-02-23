@@ -1,0 +1,78 @@
+{% extends "popup_base.html" %}
+{% block title %}Yangi {{ model_name }} - {{ site_title }}{% endblock %}
+
+{% block content %}
+<h5 class="mb-3">
+    <i class="bi bi-plus-lg me-1"></i> Yangi {{ model_name }}
+</h5>
+
+{% if errors.get("__all__") %}
+<div class="alert alert-danger">
+    <i class="bi bi-exclamation-triangle me-1"></i> {{ errors["__all__"] }}
+</div>
+{% endif %}
+
+<form method="POST" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token(request) }}">
+
+    {% for field in fields_info %}
+    <div class="mb-3">
+        <label class="form-label fw-semibold">
+            {{ field.name }}
+            {% if not field.nullable %}<span class="text-danger">*</span>{% endif %}
+        </label>
+
+        {% if field.readonly %}
+        <input type="text" class="form-control bg-light" value="" disabled>
+
+        {% elif field.is_file %}
+        <input type="file" name="{{ field.name }}" class="form-control">
+
+        {% elif field.type == "foreign_key" %}
+        <select name="{{ field.name }}" class="form-select">
+            <option value="">-- Tanlang --</option>
+            {% for choice in fk_choices.get(field.name, []) %}
+            <option value="{{ choice.value }}">{{ choice.label }}</option>
+            {% endfor %}
+        </select>
+
+        {% elif field.type == "boolean" %}
+        <div class="form-check form-switch">
+            <input type="checkbox" name="{{ field.name }}" class="form-check-input" value="true">
+        </div>
+
+        {% elif field.type == "text" or field.type == "json" %}
+        <textarea name="{{ field.name }}" class="form-control" rows="3"></textarea>
+
+        {% elif field.type == "date" %}
+        <input type="date" name="{{ field.name }}" class="form-control">
+
+        {% elif field.type == "datetime" %}
+        <input type="datetime-local" name="{{ field.name }}" class="form-control">
+
+        {% elif field.type == "integer" %}
+        <input type="number" name="{{ field.name }}" class="form-control" step="1">
+
+        {% elif field.type == "float" %}
+        <input type="number" name="{{ field.name }}" class="form-control" step="any">
+
+        {% else %}
+        <input type="text" name="{{ field.name }}" class="form-control">
+        {% endif %}
+
+        {% if errors.get(field.name) %}
+        <div class="text-danger small mt-1">{{ errors[field.name] }}</div>
+        {% endif %}
+    </div>
+    {% endfor %}
+
+    <div class="d-flex gap-2 mt-3">
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check-lg me-1"></i> Saqlash
+        </button>
+        <button type="button" class="btn btn-outline-secondary" onclick="window.close()">
+            <i class="bi bi-x-lg me-1"></i> Bekor qilish
+        </button>
+    </div>
+</form>
+{% endblock %}

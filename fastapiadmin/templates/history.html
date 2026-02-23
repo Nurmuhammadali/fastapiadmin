@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Tarix - {{ model_name }} #{{ object_id }} - {{ site_title }}{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-0">
+            <li class="breadcrumb-item"><a href="{{ admin_prefix }}/">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="{{ admin_prefix }}/{{ model_name_lower }}">{{ model_name }}</a></li>
+            <li class="breadcrumb-item"><a href="{{ admin_prefix }}/{{ model_name_lower }}/{{ object_id }}/edit">{{ object_repr }}</a></li>
+            <li class="breadcrumb-item active">Tarix</li>
+        </ol>
+    </nav>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-transparent">
+        <h5 class="mb-0">
+            <i class="bi bi-clock-history me-2"></i> O'zgarishlar tarixi
+        </h5>
+    </div>
+    <div class="card-body p-0">
+        {% if history_entries %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Sana/Vaqt</th>
+                        <th>Foydalanuvchi</th>
+                        <th>Amal</th>
+                        <th>O'zgarishlar</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in history_entries %}
+                    <tr>
+                        <td class="text-nowrap">
+                            <small>{{ entry.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</small>
+                        </td>
+                        <td>
+                            <i class="bi bi-person me-1"></i> {{ entry.user }}
+                        </td>
+                        <td>
+                            {% if entry.action == 'create' %}
+                            <span class="badge bg-success">Yaratildi</span>
+                            {% elif entry.action == 'edit' %}
+                            <span class="badge bg-primary">Tahrirlandi</span>
+                            {% elif entry.action == 'delete' %}
+                            <span class="badge bg-danger">O'chirildi</span>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ entry.action }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% set changes = entry.changes | fromjson %}
+                            {% if changes %}
+                            <ul class="list-unstyled mb-0 small">
+                                {% for field, vals in changes.items() %}
+                                <li>
+                                    <strong>{{ field }}:</strong>
+                                    <span class="text-danger text-decoration-line-through">{{ vals.old if vals.old is not none else '-' }}</span>
+                                    <i class="bi bi-arrow-right mx-1"></i>
+                                    <span class="text-success">{{ vals.new if vals.new is not none else '-' }}</span>
+                                </li>
+                                {% endfor %}
+                            </ul>
+                            {% elif entry.action == 'create' %}
+                            <small class="text-muted">Yangi yozuv yaratildi</small>
+                            {% elif entry.action == 'delete' %}
+                            <small class="text-muted">Yozuv o'chirildi</small>
+                            {% else %}
+                            <small class="text-muted">Ma'lumot yo'q</small>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5 text-muted">
+            <i class="bi bi-clock-history fs-1 d-block mb-2"></i>
+            Tarix topilmadi
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

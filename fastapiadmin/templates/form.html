@@ -1,0 +1,307 @@
+{% extends "base.html" %}
+{% block title %}{% if is_edit %}Tahrirlash{% else %}Yangi{% endif %} {{ model_name }} - {{ site_title }}{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-0">
+            <li class="breadcrumb-item"><a href="{{ admin_prefix }}/">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="{{ admin_prefix }}/{{ model_admin.model.__name__.lower() }}">{{ model_name }}</a></li>
+            <li class="breadcrumb-item active">{% if is_edit %}Tahrirlash{% else %}Yangi qo'shish{% endif %}</li>
+        </ol>
+    </nav>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent">
+                <h5 class="mb-0">
+                    {% if is_edit %}
+                    <i class="bi bi-pencil me-1"></i> Tahrirlash
+                    <a href="{{ admin_prefix }}/{{ model_admin.model.__name__.lower() }}/{{ pk_value }}/history" class="btn btn-sm btn-outline-warning ms-2" title="Tarix">
+                        <i class="bi bi-clock-history"></i> Tarix
+                    </a>
+                    {% if view_on_site_url %}
+                    <a href="{{ view_on_site_url }}" target="_blank" class="btn btn-sm btn-outline-secondary ms-2" title="Saytda ko'rish">
+                        <i class="bi bi-box-arrow-up-right"></i> Saytda ko'rish
+                    </a>
+                    {% endif %}
+                    {% else %}
+                    <i class="bi bi-plus-lg me-1"></i> Yangi {{ model_name }}
+                    {% endif %}
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if errors.get("__all__") %}
+                <div class="alert alert-danger">
+                    <i class="bi bi-exclamation-triangle me-1"></i> {{ errors["__all__"] }}
+                </div>
+                {% endif %}
+
+                <form method="POST" enctype="multipart/form-data">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token(request) }}">
+
+                    {% if model_admin.save_on_top %}
+                    <div class="d-flex gap-2 mb-4 pb-3 border-bottom flex-wrap">
+                        <button type="submit" name="_save_action" value="save" class="btn btn-primary">
+                            <i class="bi bi-check-lg me-1"></i> Saqlash
+                        </button>
+                        <button type="submit" name="_save_action" value="save_and_continue" class="btn btn-outline-primary">
+                            <i class="bi bi-arrow-repeat me-1"></i> Saqlash va davom etish
+                        </button>
+                        <button type="submit" name="_save_action" value="save_and_add" class="btn btn-outline-secondary">
+                            <i class="bi bi-plus-lg me-1"></i> Saqlash va yangi qo'shish
+                        </button>
+                        {% if is_edit and model_admin.save_as %}
+                        <button type="submit" name="_save_action" value="save_as_new" class="btn btn-outline-info">
+                            <i class="bi bi-copy me-1"></i> Yangi sifatida saqlash
+                        </button>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+
+                    {% for field in fields_info %}
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            {{ field.name }}
+                            {% if not field.nullable %}<span class="text-danger">*</span>{% endif %}
+                        </label>
+
+                        {% if field.readonly %}
+                        <input type="text" class="form-control bg-light" value="{{ values.get(field.name, '') }}" disabled>
+
+                        {% elif field.is_file %}
+                        {% if values.get(field.name) %}
+                        <div class="mb-1">
+                            <small class="text-muted">Joriy: {{ values.get(field.name) }}</small>
+                        </div>
+                        {% endif %}
+                        <input type="file" name="{{ field.name }}" class="form-control">
+
+                        {% elif field.type == "foreign_key" and field.name in model_admin.autocomplete_fields %}
+                        {# Autocomplete widget #}
+                        <div class="autocomplete-wrapper" data-url="{{ admin_prefix }}/{{ model_admin.model.__name__.lower() }}/autocomplete?field={{ field.name }}" data-field="{{ field.name }}">
+                            <input type="hidden" name="{{ field.name }}" value="{{ values.get(field.name, '') }}" class="autocomplete-value">
+                            {% set current_label = '' %}
+                            {% for choice in fk_choices.get(field.name, []) %}
+                                {% if values.get(field.name)|string() == choice.value|string() %}
+                                    {% set current_label = choice.label %}
+                                {% endif %}
+                            {% endfor %}
+                            <input type="text" class="form-control autocomplete-input" placeholder="Qidirish..." value="{{ current_label }}" autocomplete="off">
+                            <div class="autocomplete-results d-none"></div>
+                        </div>
+
+                        {% elif field.type == "foreign_key" and field.name in model_admin.raw_id_fields %}
+                        {# Raw ID widget #}
+                        <div class="input-group">
+                            <input type="number" name="{{ field.name }}" class="form-control" value="{{ values.get(field.name, '') }}" placeholder="ID kiriting">
+                            <span class="input-group-text"><i class="bi bi-key"></i></span>
+                        </div>
+                        <small class="text-muted">Ob'ekt ID sini to'g'ridan-to'g'ri kiriting</small>
+
+                        {% elif field.type == "foreign_key" %}
+                        <div class="input-group">
+                            <select name="{{ field.name }}" class="form-select" id="fk_{{ field.name }}">
+                                <option value="">-- Tanlang --</option>
+                                {% for choice in fk_choices.get(field.name, []) %}
+                                <option value="{{ choice.value }}" {% if values.get(field.name)|string() == choice.value|string() %}selected{% endif %}>
+                                    {{ choice.label }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                            {% if field.related_table and table_to_model is defined and field.related_table in table_to_model %}
+                            <button type="button" class="btn btn-outline-success popup-add-btn"
+                                    data-popup-url="{{ admin_prefix }}/{{ table_to_model[field.related_table] }}/popup-create"
+                                    data-field="{{ field.name }}"
+                                    title="Yangi qo'shish">
+                                <i class="bi bi-plus-lg"></i>
+                            </button>
+                            {% endif %}
+                        </div>
+
+                        {% elif field.type == "boolean" %}
+                        <div class="form-check form-switch">
+                            <input type="checkbox" name="{{ field.name }}" class="form-check-input" value="true"
+                                   {% if values.get(field.name) %}checked{% endif %}>
+                        </div>
+
+                        {% elif field.type == "text" or field.type == "json" %}
+                        <textarea name="{{ field.name }}" class="form-control" rows="4">{{ values.get(field.name, '') }}</textarea>
+
+                        {% elif field.type == "date" %}
+                        <input type="date" name="{{ field.name }}" class="form-control" value="{{ values.get(field.name, '') }}">
+
+                        {% elif field.type == "datetime" %}
+                        <input type="datetime-local" name="{{ field.name }}" class="form-control" value="{{ values.get(field.name, '') }}">
+
+                        {% elif field.type == "integer" %}
+                        <input type="number" name="{{ field.name }}" class="form-control" value="{{ values.get(field.name, '') }}" step="1">
+
+                        {% elif field.type == "float" %}
+                        <input type="number" name="{{ field.name }}" class="form-control" value="{{ values.get(field.name, '') }}" step="any">
+
+                        {% else %}
+                        <input type="text" name="{{ field.name }}" class="form-control" value="{{ values.get(field.name, '') }}">
+                        {% endif %}
+
+                        {% if errors.get(field.name) %}
+                        <div class="text-danger small mt-1">{{ errors[field.name] }}</div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+
+                    <!-- M2M bo'limlari -->
+                    {% if m2m_fields is defined and m2m_fields %}
+                    {% for m2m in m2m_fields %}
+                    {% set is_filter_h = m2m.name in model_admin.filter_horizontal %}
+                    {% set is_filter_v = m2m.name in model_admin.filter_vertical %}
+                    {% if is_filter_h or is_filter_v %}
+                    {# Ikki panelli widget #}
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">{{ m2m.name }}</label>
+                        <div class="m2m-filter-widget {% if is_filter_v %}m2m-vertical{% else %}m2m-horizontal{% endif %}" data-field="m2m_{{ m2m.name }}">
+                            <div class="{% if is_filter_v %}mb-2{% else %}d-flex gap-2{% endif %}">
+                                <div class="{% if is_filter_h %}flex-fill{% endif %}">
+                                    <label class="form-label small text-muted">Mavjud</label>
+                                    <input type="text" class="form-control form-control-sm mb-1 m2m-search-available" placeholder="Qidirish...">
+                                    <select class="form-select m2m-available" multiple size="{% if is_filter_v %}5{% else %}8{% endif %}">
+                                        {% for choice in m2m_choices.get(m2m.name, []) %}
+                                        {% if m2m_selected is not defined or choice.value not in m2m_selected.get(m2m.name, []) %}
+                                        <option value="{{ choice.value }}">{{ choice.label }}</option>
+                                        {% endif %}
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="d-flex {% if is_filter_v %}justify-content-center gap-2 my-1{% else %}flex-column justify-content-center gap-1{% endif %}">
+                                    <button type="button" class="btn btn-sm btn-outline-primary m2m-add" title="Qo'shish">
+                                        <i class="bi bi-{% if is_filter_v %}arrow-down{% else %}arrow-right{% endif %}"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger m2m-remove" title="Olib tashlash">
+                                        <i class="bi bi-{% if is_filter_v %}arrow-up{% else %}arrow-left{% endif %}"></i>
+                                    </button>
+                                </div>
+                                <div class="{% if is_filter_h %}flex-fill{% endif %}">
+                                    <label class="form-label small text-muted">Tanlangan</label>
+                                    <input type="text" class="form-control form-control-sm mb-1 m2m-search-chosen" placeholder="Qidirish...">
+                                    <select class="form-select m2m-chosen" name="m2m_{{ m2m.name }}" multiple size="{% if is_filter_v %}5{% else %}8{% endif %}">
+                                        {% for choice in m2m_choices.get(m2m.name, []) %}
+                                        {% if m2m_selected is defined and choice.value in m2m_selected.get(m2m.name, []) %}
+                                        <option value="{{ choice.value }}" selected>{{ choice.label }}</option>
+                                        {% endif %}
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% else %}
+                    {# Oddiy multi-select #}
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">{{ m2m.name }}</label>
+                        <select name="m2m_{{ m2m.name }}" class="form-select" multiple size="6">
+                            {% for choice in m2m_choices.get(m2m.name, []) %}
+                            <option value="{{ choice.value }}"
+                                {% if m2m_selected is defined and choice.value in m2m_selected.get(m2m.name, []) %}selected{% endif %}>
+                                {{ choice.label }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <small class="text-muted">Ctrl/Cmd bosib bir nechta tanlang</small>
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                    {% endif %}
+
+                    <!-- Inline bo'limlari -->
+                    {% if inlines_data %}
+                    {% for idata in inlines_data %}
+                    <hr class="my-4">
+                    <h6 class="fw-bold mb-3">
+                        <i class="bi bi-list-ul me-1"></i> {{ idata.model_name }}
+                    </h6>
+                    <div class="table-responsive" id="inline-{{ idata.model_name|lower }}">
+                        <table class="table table-bordered table-sm">
+                            <thead class="table-light">
+                                <tr>
+                                    {% for f in idata.fields %}
+                                    <th>{{ f }}</th>
+                                    {% endfor %}
+                                    <th style="width: 60px;">O'chirish</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inline-body-{{ idata.model_name|lower }}">
+                                {% for item in idata['items'] %}
+                                {% set item_idx = loop.index0 %}
+                                <tr class="inline-row">
+                                    <input type="hidden" name="{{ idata.model_name|lower }}-{{ item_idx }}-pk" value="{{ item[idata.pk_name|default('id')] }}">
+                                    {% for f in idata.fields %}
+                                    <td>
+                                        <input type="text" name="{{ idata.model_name|lower }}-{{ item_idx }}-{{ f }}"
+                                               class="form-control form-control-sm" value="{{ item[f]|default('') }}">
+                                    </td>
+                                    {% endfor %}
+                                    <td class="text-center">
+                                        <input type="hidden" name="{{ idata.model_name|lower }}-{{ item_idx }}-DELETE" value="0" class="delete-flag">
+                                        <button type="button" class="btn btn-sm btn-outline-danger inline-delete-btn" title="O'chirish">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                                <!-- Bo'sh formalar (extra) -->
+                                {% set existing_count = idata['items']|length %}
+                                {% for e in range(idata.extra) %}
+                                {% set extra_idx = existing_count + loop.index0 %}
+                                <tr class="inline-row">
+                                    {% for f in idata.fields %}
+                                    <td>
+                                        <input type="text" name="{{ idata.model_name|lower }}-{{ extra_idx }}-{{ f }}"
+                                               class="form-control form-control-sm" value="">
+                                    </td>
+                                    {% endfor %}
+                                    <td class="text-center">
+                                        <input type="hidden" name="{{ idata.model_name|lower }}-{{ existing_count + e }}-DELETE" value="0" class="delete-flag">
+                                        <button type="button" class="btn btn-sm btn-outline-danger inline-delete-btn" title="O'chirish">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                        <button type="button" class="btn btn-sm btn-outline-primary inline-add-btn"
+                                data-model="{{ idata.model_name|lower }}"
+                                data-fields="{{ idata.fields|join(',') }}">
+                            <i class="bi bi-plus-lg me-1"></i> Qo'shish
+                        </button>
+                    </div>
+                    {% endfor %}
+                    {% endif %}
+
+                    <div class="d-flex gap-2 mt-4 flex-wrap">
+                        <button type="submit" name="_save_action" value="save" class="btn btn-primary">
+                            <i class="bi bi-check-lg me-1"></i> Saqlash
+                        </button>
+                        <button type="submit" name="_save_action" value="save_and_continue" class="btn btn-outline-primary">
+                            <i class="bi bi-arrow-repeat me-1"></i> Saqlash va davom etish
+                        </button>
+                        <button type="submit" name="_save_action" value="save_and_add" class="btn btn-outline-secondary">
+                            <i class="bi bi-plus-lg me-1"></i> Saqlash va yangi qo'shish
+                        </button>
+                        {% if is_edit and model_admin.save_as %}
+                        <button type="submit" name="_save_action" value="save_as_new" class="btn btn-outline-info">
+                            <i class="bi bi-copy me-1"></i> Yangi sifatida saqlash
+                        </button>
+                        {% endif %}
+                        <a href="{{ admin_prefix }}/{{ model_admin.model.__name__.lower() }}" class="btn btn-outline-secondary">
+                            <i class="bi bi-x-lg me-1"></i> Bekor qilish
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
